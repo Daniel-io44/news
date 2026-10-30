@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="title">
+  <title id="title">Abstract illustration for an article without a thumbnail</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#eef3fc" />
+      <stop offset="1" stop-color="#b3cbf2" />
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fffefa" stop-opacity=".8" />
+      <stop offset="1" stop-color="#fffefa" stop-opacity="0" />
+    </radialGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#183477" flood-opacity=".16" />
+    </filter>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#315fe8" opacity=".18" />
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="url(#bg)" />
+  <rect width="800" height="450" fill="url(#dots)" />
+  <ellipse cx="400" cy="190" rx="340" ry="230" fill="url(#glow)" />
+  <g fill="none" stroke="#fffefa" stroke-opacity=".62">
+    <ellipse cx="400" cy="225" rx="320" ry="160" transform="rotate(-15 400 225)" />
+    <circle cx="400" cy="225" r="190" />
+  </g>
+  <circle cx="139" cy="110" r="13" fill="#fffefa" opacity=".8" />
+  <circle cx="650" cy="305" r="22" fill="#fffefa" opacity=".55" />
+  <g filter="url(#shadow)">
+    <rect x="230" y="100" width="340" height="245" rx="18" fill="#fffefa" />
+    <rect x="268" y="137" width="150" height="170" rx="12" fill="#e8eef8" />
+    <rect x="292" y="163" width="102" height="102" rx="16" fill="#315fe8" />
+    <path d="M317 215h52M343 189v52" fill="none" stroke="#fffefa" stroke-linecap="round" stroke-width="6" />
+    <path d="M453 166h75M453 183h55" fill="none" stroke="#cbd6e8" stroke-linecap="round" stroke-width="6" />
+    <path d="M453 217h74M453 234h62" fill="none" stroke="#cbd6e8" stroke-linecap="round" stroke-width="6" />
+    <path d="M453 291v-24m24 24v-45m24 45v-64m24 64v-34" fill="none" stroke="#5477d8" stroke-linecap="round" stroke-width="9" />
+  </g>
+  <path d="M639 105v22m-11-11h22" fill="none" stroke="#fffefa" stroke-linecap="round" stroke-width="3" />
+</svg>

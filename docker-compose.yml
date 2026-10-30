@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: xo_news
+      POSTGRES_USER: xo_news
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-xo_news_dev}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - xo-news-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xo_news -d xo_news"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  xo-news-postgres:

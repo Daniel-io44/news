@@ -1,0 +1,10 @@
+.env*
+.git
+.gitignore
+node_modules
+web/dist
+*.log
+coverage
+secrets
+*.pem
+*.key

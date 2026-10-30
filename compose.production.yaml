@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: xo_news
+      POSTGRES_USER: xo_news
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - xo-news-production-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xo_news -d xo_news"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      HTTP_ADDR: :8080
+      DATABASE_PASSWORD_FILE: /run/secrets/db_password
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: xo_news
+      DATABASE_USER: xo_news
+      DATABASE_SSLMODE: disable
+      X_BEARER_TOKEN_FILE: /run/secrets/x_bearer_token
+      X_SEARCH_QUERY: ${X_SEARCH_QUERY:-}
+      INGEST_INTERVAL: ${INGEST_INTERVAL:-1h}
+    secrets:
+      - db_password
+      - x_bearer_token
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+secrets:
+  db_password:
+    file: ${POSTGRES_PASSWORD_FILE:?Set POSTGRES_PASSWORD_FILE to a protected secret file}
+  x_bearer_token:
+    file: ${X_BEARER_TOKEN_FILE:-/dev/null}
+
+volumes:
+  xo-news-production-postgres:
