@@ -8,12 +8,7 @@ interface ArticleGridProps {
 
 export function ArticleGrid({ articles, busy }: ArticleGridProps) {
   return (
-    <div
-      id="articles"
-      className={`grid ${busy ? 'is-busy' : ''}`}
-      aria-busy={busy}
-      key={articles.map((article) => article.id).join('|')}
-    >
+    <div id="articles" className={`grid ${busy ? 'is-busy' : ''}`} aria-busy={busy}>
       {articles.map((article, index) => (
         <ArticleCard
           key={article.id}

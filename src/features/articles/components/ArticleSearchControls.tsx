@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { ARTICLE_CATEGORIES, type ArticleCategory } from '../types';
 import { Icon } from '../../../shared/ui/Icon';
+import { DatePicker } from './DatePicker';
 
 interface ArticleSearchControlsProps {
   query: string;
@@ -10,6 +11,9 @@ interface ArticleSearchControlsProps {
   selectedCategories: ArticleCategory[];
   onToggleCategory: (category: ArticleCategory) => void;
   onSelectAll: () => void;
+  selectedDate: string;
+  onDateChange: (date: string) => void;
+  onClearDate: () => void;
   onSearchBlur?: () => void;
   inHeader?: boolean;
 }
@@ -22,6 +26,9 @@ export function ArticleSearchControls({
   selectedCategories,
   onToggleCategory,
   onSelectAll,
+  selectedDate,
+  onDateChange,
+  onClearDate,
   onSearchBlur,
   inHeader = false,
 }: ArticleSearchControlsProps) {
@@ -47,32 +54,46 @@ export function ArticleSearchControls({
         />
         {!inHeader && <kbd>/</kbd>}
       </label>
-      <div className="filters" role="group" aria-label="Filter by category">
-        <button
-          type="button"
-          className={`pill-button pill-button--quiet pill-button--small ${selectedCategories.length === 0 ? 'active' : ''}`}
-          aria-pressed={selectedCategories.length === 0}
-          onClick={onSelectAll}
-        >
-          <span className="filter-icon">
-            <Icon name="all" />
-          </span>
-          <span>All topics</span>
-        </button>
-        {ARTICLE_CATEGORIES.map((category) => (
+      <div className="reader-filter-row">
+        <div className="date-filters" role="group" aria-label="Filter by date">
+          <DatePicker selectedDate={selectedDate} onDateChange={onDateChange} />
           <button
-            key={category}
             type="button"
-            className={`pill-button pill-button--quiet pill-button--small filter-${category.toLowerCase()} ${selectedCategories.includes(category) ? 'active' : ''}`}
-            aria-pressed={selectedCategories.includes(category)}
-            onClick={() => onToggleCategory(category)}
+            className={`pill-button pill-button--quiet pill-button--small all-dates ${selectedDate === '' ? 'active' : ''}`}
+            aria-pressed={selectedDate === ''}
+            onClick={onClearDate}
+            aria-label="All"
+          >
+            <span>All</span>
+          </button>
+        </div>
+        <div className="filters" role="group" aria-label="Filter by category">
+          <button
+            type="button"
+            className={`pill-button pill-button--quiet pill-button--small ${selectedCategories.length === 0 ? 'active' : ''}`}
+            aria-pressed={selectedCategories.length === 0}
+            onClick={onSelectAll}
           >
             <span className="filter-icon">
-              <Icon name={category === 'AI' ? 'ai' : category === 'Finance' ? 'chart' : 'cpu'} />
+              <Icon name="all" />
             </span>
-            <span>{category}</span>
+            <span>All topics</span>
           </button>
-        ))}
+          {ARTICLE_CATEGORIES.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={`pill-button pill-button--quiet pill-button--small filter-${category.toLowerCase()} ${selectedCategories.includes(category) ? 'active' : ''}`}
+              aria-pressed={selectedCategories.includes(category)}
+              onClick={() => onToggleCategory(category)}
+            >
+              <span className="filter-icon">
+                <Icon name={category === 'AI' ? 'ai' : category === 'Finance' ? 'chart' : 'cpu'} />
+              </span>
+              <span>{category}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

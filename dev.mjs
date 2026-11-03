@@ -90,6 +90,33 @@ async function isXOAPIReady(url) {
   }
 }
 
+async function isXOFrontendReady(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    if (!response.ok) return false;
+    const html = await response.text();
+    return html.includes('/@vite/client') && html.includes('/src/main.tsx');
+  } catch {
+    return false;
+  }
+}
+
+export async function inspectVitePort({
+  url,
+  host,
+  port,
+  checkFrontend = isXOFrontendReady,
+  checkPort = portIsOpen,
+}) {
+  if (await checkFrontend(url)) return true;
+  if (await checkPort(host, port)) {
+    throw new Error(
+      `Vite address ${host}:${port} is already in use by another service. Stop it or configure Vite to use a free port before running npm run dev.`,
+    );
+  }
+  return false;
+}
+
 function startProcess(command, args, env, label) {
   const child = spawn(command, args, { cwd: root, env, stdio: 'inherit' });
   child.on('error', (error) => {
@@ -230,9 +257,21 @@ async function main() {
   const vitePath = join(root, 'node_modules', 'vite', 'bin', 'vite.js');
   if (!existsSync(vitePath))
     throw new Error('Vite is not installed. Run npm install and try again.');
-  console.log('Starting React frontend…');
-  startProcess(process.execPath, [vitePath, '--host', '127.0.0.1', '--strictPort'], env, 'Vite');
-  console.log('XO NEWS is ready at http://127.0.0.1:5173/');
+  const viteHost = '127.0.0.1';
+  const vitePort = 5173;
+  const viteURL = `http://${viteHost}:${vitePort}`;
+  const existingFrontend = await inspectVitePort({
+    url: viteURL,
+    host: viteHost,
+    port: vitePort,
+  });
+  if (existingFrontend) {
+    console.log(`Reusing the healthy XO NEWS frontend at ${viteURL}/`);
+  } else {
+    console.log('Starting React frontend…');
+    startProcess(process.execPath, [vitePath, '--host', viteHost, '--strictPort'], env, 'Vite');
+  }
+  console.log(`XO NEWS is ready at ${viteURL}/`);
   await stopped;
 }
 

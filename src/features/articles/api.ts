@@ -93,10 +93,27 @@ async function decodeResponse(response: Response): Promise<unknown> {
 
 export const articlesApi = {
   async list(
-    filters: { query: string; categories: ArticleCategory[]; sort: SortOrder },
+    filters: {
+      query: string;
+      categories: ArticleCategory[];
+      sort: SortOrder;
+      date: string;
+      timezone: string;
+    },
     signal: AbortSignal,
+    limit = 15,
+    offset = 0,
   ): Promise<Article[]> {
-    const params = new URLSearchParams({ q: filters.query, sort: filters.sort, limit: '200' });
+    const params = new URLSearchParams({
+      q: filters.query,
+      sort: filters.sort,
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (filters.date) {
+      params.set('date', filters.date);
+      params.set('timezone', filters.timezone);
+    }
     filters.categories.forEach((category) => params.append('category', category));
     const payload = await decodeResponse(await fetch(`/api/articles?${params}`, { signal }));
     if (!Array.isArray(payload)) throw new Error('The server returned an invalid article list.');

@@ -46,7 +46,7 @@ func TestListArticlesRanksAndFuzzyMatches(t *testing.T) {
 			PublishedAt: now, SourceURL: "https://example.test/" + articleIDs[1],
 		},
 		{
-			ID: articleIDs[2], Source: "yahoo", Title: "Tesla all models get a software update",
+			ID: articleIDs[2], Source: "yahoo", Title: "Tesla all models get a software update " + suffix,
 			Publisher: "Tech Daily", Categories: []string{"Tech"},
 			Summary: "An update to electric vehicle software.", Content: "Tesla announced an update.",
 			PublishedAt: now, SourceURL: "https://example.test/" + articleIDs[2],
@@ -56,15 +56,29 @@ func TestListArticlesRanksAndFuzzyMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	articles, err := database.ListArticles(ctx, "artifical intelligence", nil, "newest", 10)
+	articles, err := database.ListArticles(ctx, "artifical intelligence", nil, "newest", 10, 0, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(articles) == 0 || articles[0].ID != articleIDs[0] {
 		t.Fatalf("fuzzy title match/ranking = %v, want %q first", articleIDsOf(articles), articleIDs[0])
 	}
+	articles, err = database.ListArticles(ctx, "artifical intelligence", nil, "newest", 1, 1, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(articles) != 1 || articles[0].ID != articleIDs[1] {
+		t.Fatalf("second search page = %v, want %q", articleIDsOf(articles), articleIDs[1])
+	}
+	articles, err = database.ListArticles(ctx, "artifical intelligence", nil, "newest", 1, 2, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(articles) != 0 {
+		t.Fatalf("search page after last result = %v, want no results", articleIDsOf(articles))
+	}
 
-	articles, err = database.ListArticles(ctx, "tesl", nil, "newest", 10)
+	articles, err = database.ListArticles(ctx, "tesl", nil, "newest", 10, 0, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +86,7 @@ func TestListArticlesRanksAndFuzzyMatches(t *testing.T) {
 		t.Fatalf("partial-word match = %v, want %q", articleIDsOf(articles), articleIDs[2])
 	}
 
-	articles, err = database.ListArticles(ctx, "announc", nil, "newest", 10)
+	articles, err = database.ListArticles(ctx, "announc", nil, "newest", 10, 0, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +100,23 @@ func TestListArticlesRanksAndFuzzyMatches(t *testing.T) {
 	}
 	if detail.Content != "Tesla announced an update." {
 		t.Fatalf("article content = %q, want full stored body", detail.Content)
+	}
+
+	dateStart, dateEnd := now.Add(-30*time.Minute), now.Add(30*time.Minute)
+	articles, err = database.ListArticles(ctx, suffix, nil, "newest", 10, 0, &dateStart, &dateEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(articles) == 0 || articles[0].ID != articleIDs[2] {
+		t.Fatalf("date-filtered search = %v, want %q", articleIDsOf(articles), articleIDs[2])
+	}
+	dateStart, dateEnd = now.Add(time.Hour), now.Add(2*time.Hour)
+	articles, err = database.ListArticles(ctx, suffix, nil, "newest", 10, 0, &dateStart, &dateEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(articles) != 0 {
+		t.Fatalf("future date filter returned %v, want no results", articleIDsOf(articles))
 	}
 }
 

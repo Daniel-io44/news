@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	_ "time/tzdata"
+
 	"xo-news/internal/store"
 )
 
@@ -58,6 +60,33 @@ func (h *Handler) articles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var dateStart, dateEnd *time.Time
+	if rawDate := r.URL.Query().Get("date"); rawDate != "" {
+		date, err := time.Parse("2006-01-02", rawDate)
+		if err != nil || date.Format("2006-01-02") != rawDate {
+			http.Error(w, "date must use YYYY-MM-DD format", http.StatusBadRequest)
+			return
+		}
+		timezone := r.URL.Query().Get("timezone")
+		if timezone == "" {
+			timezone = "UTC"
+		}
+		if len(timezone) > 128 {
+			http.Error(w, "timezone must be a valid IANA timezone", http.StatusBadRequest)
+			return
+		}
+		location, err := time.LoadLocation(timezone)
+		if err != nil {
+			http.Error(w, "timezone must be a valid IANA timezone", http.StatusBadRequest)
+			return
+		}
+		start := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, location)
+		end := start.AddDate(0, 0, 1)
+		dateStart, dateEnd = &start, &end
+	} else if r.URL.Query().Get("timezone") != "" {
+		http.Error(w, "timezone requires date", http.StatusBadRequest)
+		return
+	}
 	order := r.URL.Query().Get("sort")
 	if order == "" {
 		order = "newest"
@@ -75,7 +104,16 @@ func (h *Handler) articles(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = value
 	}
-	articles, err := h.store.ListArticles(r.Context(), query, categories, order, limit)
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 || value > 1_000_000 {
+			http.Error(w, "offset must be between 0 and 1000000", http.StatusBadRequest)
+			return
+		}
+		offset = value
+	}
+	articles, err := h.store.ListArticles(r.Context(), query, categories, order, limit, offset, dateStart, dateEnd)
 	if err != nil {
 		slog.Error("list articles failed", "error", err)
 		http.Error(w, "unable to load articles", http.StatusInternalServerError)

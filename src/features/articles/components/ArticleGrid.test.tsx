@@ -22,4 +22,19 @@ describe('ArticleGrid', () => {
     expect(container.querySelectorAll('.card-skeleton')).toHaveLength(5);
     expect(container.querySelector('.grid')?.getAttribute('aria-busy')).toBe('true');
   });
+
+  it('keeps already rendered cards mounted when another page is appended', () => {
+    const { container, rerender } = render(<ArticleGrid articles={[article]} busy={false} />);
+    const firstCard = container.querySelector('.card');
+
+    rerender(
+      <ArticleGrid
+        articles={[article, { ...article, id: 'yahoo-456', title: 'Another update' }]}
+        busy={false}
+      />,
+    );
+
+    expect(container.querySelector('.card')).toBe(firstCard);
+    expect(container.querySelectorAll('.card')).toHaveLength(2);
+  });
 });

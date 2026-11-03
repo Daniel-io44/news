@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseEnv } from './dev-env.js';
-import { monitorReusedAPI } from './dev.mjs';
+import { inspectVitePort, monitorReusedAPI } from './dev.mjs';
 
 test('parses comments, exported keys, quoted values, and inline comments', () => {
   assert.deepEqual(
@@ -107,5 +107,47 @@ test('fails clearly when an unhealthy reused API still owns its port', async () 
       failureLimit: 2,
     }),
     /still occupied/,
+  );
+});
+
+test('reuses a healthy XO frontend without treating its port as a conflict', async () => {
+  let portChecks = 0;
+  const isReady = await inspectVitePort({
+    url: 'http://127.0.0.1:5173',
+    host: '127.0.0.1',
+    port: 5173,
+    checkFrontend: async () => true,
+    checkPort: async () => {
+      portChecks += 1;
+      return true;
+    },
+  });
+
+  assert.equal(isReady, true);
+  assert.equal(portChecks, 0);
+});
+
+test('starts Vite when its configured port is free', async () => {
+  const isReady = await inspectVitePort({
+    url: 'http://127.0.0.1:5173',
+    host: '127.0.0.1',
+    port: 5173,
+    checkFrontend: async () => false,
+    checkPort: async () => false,
+  });
+
+  assert.equal(isReady, false);
+});
+
+test('reports a clear error when another service owns the Vite port', async () => {
+  await assert.rejects(
+    inspectVitePort({
+      url: 'http://127.0.0.1:5173',
+      host: '127.0.0.1',
+      port: 5173,
+      checkFrontend: async () => false,
+      checkPort: async () => true,
+    }),
+    /Vite address 127\.0\.0\.1:5173 is already in use/,
   );
 });

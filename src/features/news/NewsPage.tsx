@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArticleGrid } from '../articles/components/ArticleGrid';
 import { ArticleSearchControls } from '../articles/components/ArticleSearchControls';
 import { useArticles } from '../articles/hooks/useArticles';
@@ -17,7 +17,13 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
   const homeSearchInput = useRef<HTMLInputElement>(null);
   const headerSearchInput = useRef<HTMLInputElement>(null);
   const dockSentinel = useRef<HTMLSpanElement>(null);
+  const loadMoreSentinel = useRef<HTMLDivElement>(null);
   const [searchDocked, setSearchDocked] = useState(false);
+  const [headerRetained, setHeaderRetained] = useState(false);
+  const searchDockedRef = useRef(false);
+  const pendingDockMotion = useRef<Record<string, DOMRect> | null>(null);
+  const undockTimer = useRef<number | null>(null);
+  const headerDocked = searchDocked || headerRetained;
   const {
     query,
     setQuery,
@@ -27,12 +33,24 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
     selectAllCategories,
     sort,
     setSort,
+    date,
+    setDate,
+    clearDate,
     articles,
     state,
     error,
+    hasMore,
+    loadingMore,
+    loadMoreError,
+    loadMore,
     filtersActive,
     clearFilters,
   } = useArticles();
+  const loadMoreRef = useRef(loadMore);
+
+  useEffect(() => {
+    loadMoreRef.current = loadMore;
+  }, [loadMore]);
 
   useEffect(() => {
     let frame = 0;
@@ -46,7 +64,31 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
           window.getComputedStyle(document.documentElement).getPropertyValue('--header-height'),
         );
         const nextDocked = sentinel.getBoundingClientRect().top < headerHeight;
-        setSearchDocked((current) => (current === nextDocked ? current : nextDocked));
+        if (searchDockedRef.current === nextDocked) return;
+
+        const source = document.querySelector<HTMLElement>(
+          searchDockedRef.current ? '.header-reader-controls' : '.controls-home .reader-controls',
+        );
+        pendingDockMotion.current = Object.fromEntries(
+          ['.search', '.date-filters', '.filters']
+            .map((selector) => {
+              const rect = source?.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
+              return rect ? [selector, rect] : null;
+            })
+            .filter((entry): entry is [string, DOMRect] => entry !== null),
+        );
+        searchDockedRef.current = nextDocked;
+        setSearchDocked(nextDocked);
+        if (undockTimer.current !== null) window.clearTimeout(undockTimer.current);
+        if (nextDocked) {
+          setHeaderRetained(false);
+        } else {
+          setHeaderRetained(true);
+          undockTimer.current = window.setTimeout(() => {
+            setHeaderRetained(false);
+            undockTimer.current = null;
+          }, 460);
+        }
       });
     }
 
@@ -57,8 +99,67 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
       window.removeEventListener('scroll', updateDockState);
       window.removeEventListener('resize', updateDockState);
       if (frame) window.cancelAnimationFrame(frame);
+      if (undockTimer.current !== null) window.clearTimeout(undockTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinel.current;
+    if (
+      !sentinel ||
+      !hasMore ||
+      state !== 'success' ||
+      loadMoreError ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMoreRef.current();
+      },
+      { rootMargin: '0px 0px 600px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadMoreError, state]);
+
+  useLayoutEffect(() => {
+    const sourceRects = pendingDockMotion.current;
+    pendingDockMotion.current = null;
+    if (!sourceRects || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const targetRoot = document.querySelector<HTMLElement>(
+      searchDocked ? '.header-reader-controls' : '.controls-home .reader-controls',
+    );
+    for (const [selector, from] of Object.entries(sourceRects)) {
+      const target = targetRoot?.querySelector<HTMLElement>(selector);
+      if (!target) continue;
+      const to = target.getBoundingClientRect();
+      if (!to.width || !to.height) continue;
+      const translateX = from.left - to.left;
+      const translateY = from.top - to.top;
+      const scaleX = from.width / to.width;
+      const scaleY = from.height / to.height;
+      target.getAnimations().forEach((animation) => animation.cancel());
+      const animation = target.animate(
+        [
+          {
+            opacity: 0.35,
+            transform: `translate(${translateX}px, ${translateY}px) scale(${scaleX}, ${scaleY})`,
+          },
+          { opacity: 1, transform: 'translate(0, 0) scale(1, 1)' },
+        ],
+        {
+          duration: 460,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'both',
+        },
+      );
+      animation.onfinish = () => animation.cancel();
+    }
+  }, [searchDocked]);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -87,6 +188,9 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
         selectedCategories={categories}
         onToggleCategory={toggleCategory}
         onSelectAll={selectAllCategories}
+        selectedDate={date}
+        onDateChange={setDate}
+        onClearDate={clearDate}
         onSearchBlur={() => {
           const sentinelTop = dockSentinel.current?.getBoundingClientRect().top ?? Infinity;
           const headerHeight = Number.parseFloat(
@@ -107,7 +211,12 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
 
   return (
     <>
-      <SiteHeader theme={theme} onToggleTheme={onToggleTheme} searchDocked={searchDocked}>
+      <SiteHeader
+        theme={theme}
+        onToggleTheme={onToggleTheme}
+        searchDocked={headerDocked}
+        searchUndocking={headerRetained && !searchDocked}
+      >
         {searchControls(headerSearchInput, 'header')}
       </SiteHeader>
       <main className="page-shell">
@@ -125,7 +234,7 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
             </div>
           </div>
           <div
-            className={`controls-home ${searchDocked ? 'is-docked' : ''}`}
+            className={`controls-home ${searchDocked ? 'is-docked' : ''} ${headerRetained && !searchDocked ? 'is-undocking' : ''}`}
             aria-hidden={searchDocked}
           >
             <span ref={dockSentinel} className="search-dock-sentinel" aria-hidden="true" />
@@ -173,7 +282,30 @@ export function NewsPage({ theme, onToggleTheme }: NewsPageProps) {
               <p>Try a different keyword or topic.</p>
             </div>
           ) : (
-            <ArticleGrid articles={articles} busy={state === 'loading'} />
+            <>
+              <ArticleGrid articles={articles} busy={state === 'loading' || loadingMore} />
+              {(hasMore || loadMoreError) && (
+                <div className="load-more" ref={loadMoreSentinel}>
+                  {loadMoreError && (
+                    <p className="load-more-error" role="alert">
+                      {loadMoreError}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="pill-button pill-button--quiet pill-button--small"
+                    disabled={loadingMore}
+                    onClick={loadMore}
+                  >
+                    {loadingMore
+                      ? 'Loading more stories…'
+                      : loadMoreError
+                        ? 'Retry loading stories'
+                        : 'Load more stories'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
         <SiteFooter theme={theme} />

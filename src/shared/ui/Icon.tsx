@@ -3,9 +3,11 @@ export type IconName =
   | 'all'
   | 'arrow-down'
   | 'arrow-left'
+  | 'arrow-right'
   | 'arrow-up'
   | 'arrow-up-right'
   | 'chart'
+  | 'calendar'
   | 'close'
   | 'cpu'
   | 'external'
@@ -58,6 +60,12 @@ export function Icon({ name, className }: IconProps) {
           <path d="m12 19-7-7 7-7" />
         </>
       )}
+      {name === 'arrow-right' && (
+        <>
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </>
+      )}
       {name === 'arrow-up' && (
         <>
           <path d="M12 20V5" />
@@ -76,6 +84,12 @@ export function Icon({ name, className }: IconProps) {
           <path d="M4 19h16" />
           <path d="m7 15 4-4 3 2 5-6" />
           <path d="M16 7h3v3" />
+        </>
+      )}
+      {name === 'calendar' && (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M16 3v4M8 3v4M3 10h18" />
         </>
       )}
       {name === 'close' && (

@@ -18,6 +18,13 @@ func TestArticleEndpointValidatesQueryParameters(t *testing.T) {
 		{"category", "/api/articles?category=Science"},
 		{"sort", "/api/articles?sort=random"},
 		{"limit", "/api/articles?limit=501"},
+		{"negative offset", "/api/articles?offset=-1"},
+		{"excessive offset", "/api/articles?offset=1000001"},
+		{"invalid offset", "/api/articles?offset=first"},
+		{"date format", "/api/articles?date=10-31-2026"},
+		{"invalid date", "/api/articles?date=2026-02-30"},
+		{"invalid timezone", "/api/articles?date=2026-10-31&timezone=Nope/Zone"},
+		{"timezone without date", "/api/articles?timezone=America/New_York"},
 		{"query length", "/api/articles?q=" + strings.Repeat("a", 201)},
 	}
 	for _, test := range tests {

@@ -98,9 +98,9 @@ ON CONFLICT (id) DO UPDATE SET
 	return nil
 }
 
-func (s *Store) ListArticles(ctx context.Context, query string, categories []string, order string, limit int) ([]model.Article, error) {
-	conditions := make([]string, 0, 2)
-	args := make([]any, 0, 4)
+func (s *Store) ListArticles(ctx context.Context, query string, categories []string, order string, limit, offset int, dateStart, dateEnd *time.Time) ([]model.Article, error) {
+	conditions := make([]string, 0, 3)
+	args := make([]any, 0, 6)
 	if query = strings.TrimSpace(query); query != "" {
 		args = append(args, query)
 		searchPlaceholder := fmt.Sprintf("$%d", len(args))
@@ -115,6 +115,13 @@ func (s *Store) ListArticles(ctx context.Context, query string, categories []str
 	if len(categories) != 0 {
 		args = append(args, pq.Array(categories))
 		conditions = append(conditions, fmt.Sprintf("categories && $%d::text[]", len(args)))
+	}
+	if dateStart != nil && dateEnd != nil {
+		args = append(args, *dateStart)
+		startPlaceholder := fmt.Sprintf("$%d", len(args))
+		args = append(args, *dateEnd)
+		endPlaceholder := fmt.Sprintf("$%d", len(args))
+		conditions = append(conditions, fmt.Sprintf("published_at >= %s AND published_at < %s", startPlaceholder, endPlaceholder))
 	}
 
 	statement := `SELECT id, source, title, publisher, categories, summary, ''::text AS content, published_at, source_url, image_url, image_alt FROM articles`
@@ -149,6 +156,8 @@ func (s *Store) ListArticles(ctx context.Context, query string, categories []str
 	}
 	args = append(args, limit)
 	statement += fmt.Sprintf(" LIMIT $%d", len(args))
+	args = append(args, offset)
+	statement += fmt.Sprintf(" OFFSET $%d", len(args))
 	rows, err := s.db.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query articles: %w", err)
